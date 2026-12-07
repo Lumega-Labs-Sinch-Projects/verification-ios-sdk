@@ -27,7 +27,14 @@ class ApiManager {
     }
     
     /// Specific session instance that should be used for interacting with SINCH API (making HTTP calls).
-    lazy var session: Session = {
+    lazy var session: Session = makeSession(protocolClass: protocolClass)
+    
+    /// Session whose requests are sent over the cellular interface only (even while Wi-Fi is connected).
+    /// Used by seamless verification so the initiation call and the targetUri call share the same carrier network.
+    /// An injected `protocolClass` (e.g. a mocking protocol in tests) takes precedence.
+    lazy var cellularSession: Session = makeSession(protocolClass: protocolClass ?? CellularURLProtocol.self)
+    
+    private func makeSession(protocolClass: AnyClass?) -> Session {
         let configuration = URLSessionConfiguration.af.default
         if let protocolClass = protocolClass {
             configuration.protocolClasses = [protocolClass]
@@ -39,7 +46,7 @@ class ApiManager {
                             interceptors: [SinchSessionHandler(authorizationMethod: authMethod)] + customInterceptors
                        ),
                        eventMonitors: [AlamofireLogger()])
-    }()
+    }
 
 }
 

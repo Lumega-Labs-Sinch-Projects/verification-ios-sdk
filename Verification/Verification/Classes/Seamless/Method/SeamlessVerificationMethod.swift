@@ -56,7 +56,9 @@ public class SeamlessVerificationMethod: VerificationMethod {
   }
   
   override func onInitiate() {
-    self.service
+    // Initiation must leave over cellular, matching the later cellular-bound targetUri GET, so the
+    // backend and the carrier see the same network (not the Wi-Fi/hotspot IP).
+    self.verificationMethodConfig.globalConfig.apiManager.cellularSession
       .request(SeamlessVerificationRouter.initiateVerification(data: initiationData))
       .sinchInitiationResponse(InitiationApiCallback(
         verificationStateListener: self,

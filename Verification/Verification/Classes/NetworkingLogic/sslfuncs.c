@@ -19,7 +19,12 @@
 OSStatus ssl_read(SSLConnectionRef connection, void *data, size_t *data_length) {
 	int socket = *(int *)connection;
 	ssize_t written = read(socket, data, *data_length);
-	if (written < *data_length) {
+	if (written < 0) {
+		// Error or SO_RCVTIMEO expiry: fail instead of letting the caller spin on errSSLWouldBlock.
+		*data_length = 0;
+		return errSSLClosedAbort;
+	}
+	if ((size_t)written < *data_length) {
 		*data_length = written;
 		return errSSLWouldBlock;
 	} else {
@@ -40,7 +45,11 @@ OSStatus ssl_read(SSLConnectionRef connection, void *data, size_t *data_length) 
 OSStatus ssl_write(SSLConnectionRef connection, const void *data, size_t *data_length) {
 	int socket = *(int *)connection;
 	ssize_t written = write(socket, data, *data_length);
-	if (written < *data_length) {
+	if (written < 0) {
+		*data_length = 0;
+		return errSSLClosedAbort;
+	}
+	if ((size_t)written < *data_length) {
 		*data_length = written;
 		return errSSLWouldBlock;
 	} else {

@@ -13,6 +13,9 @@
 #import <net/if.h>
 #import <netdb.h>
 #include <arpa/inet.h>
+#include <netinet/in.h>
+#include <sys/socket.h>
+#include <sys/time.h>
 #include <unistd.h>
 
 @implementation HTTPRequester
@@ -184,6 +187,21 @@ static const NSString *HTTP_RESPONSE_START = @"HTTP/";
         return ERROR_RESULT;
     }
     
+    // Pin the socket to the cellular interface. Binding to the cellular source address alone does not
+    // choose the egress interface: with Wi-Fi connected the default route still points at en0, so the
+    // packets leave over Wi-Fi with a cellular source IP and connect() hangs.
+    unsigned int cellularIndex = if_nametoindex("pdp_ip0");
+    if (cellularIndex != 0) {
+        int level = (localAddress.sockaddr->sa_family == AF_INET6) ? IPPROTO_IPV6 : IPPROTO_IP;
+        int option = (localAddress.sockaddr->sa_family == AF_INET6) ? IPV6_BOUND_IF : IP_BOUND_IF;
+        setsockopt(sock, level, option, &cellularIndex, sizeof(cellularIndex));
+    }
+
+    // Don't let a dead route block the verification flow forever.
+    struct timeval ioTimeout = { .tv_sec = 15, .tv_usec = 0 };
+    setsockopt(sock, SOL_SOCKET, SO_RCVTIMEO, &ioTimeout, sizeof(ioTimeout));
+    setsockopt(sock, SOL_SOCKET, SO_SNDTIMEO, &ioTimeout, sizeof(ioTimeout));
+
     // Bind the socket to the local address
     if (bind(sock, localAddress.sockaddr, localAddress.size) != 0) {
         close(sock);
